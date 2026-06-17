@@ -1350,7 +1350,7 @@ export default function App() {
     setScreen("WAIT");
     setWaitMsg("STARTING...");
     const {Peer} = await import("https://esm.sh/peerjs@1.5.2");
-    const peer = new Peer(undefined, {host:"localhost", port:9000, path:"/"});
+    const peer = new Peer(undefined, {host:"query-peer-server-production.up.railway.app", port:443, path:"/", secure:true});
     peerRef.current = peer;
     peer.on("open", id => {
       setJoinCode(id);
@@ -1373,7 +1373,7 @@ export default function App() {
     setScreen("WAIT");
     setWaitMsg("CONNECTING...");
     const {Peer} = await import("https://esm.sh/peerjs@1.5.2");
-    const peer = new Peer(undefined, {host:"localhost", port:9000, path:"/"});
+    const peer = new Peer(undefined, {host:"query-peer-server-production.up.railway.app", port:443, path:"/", secure:true});
     peerRef.current = peer;
     peer.on("open", () => {
       const conn = peer.connect(code);
