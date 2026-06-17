@@ -1333,6 +1333,14 @@ export default function App() {
         delete pendingQueries.current[id];
       }
     }
+    else if(msg.type === "SCORE_UPDATE") {
+      setGame(prev => {
+        const p = {...prev.players[msg.player]};
+        p.vp += msg.vp;
+        if(msg.isMajor) p.majors++; else p.minors++;
+        return {...prev, players:{...prev.players, [msg.player]:p}};
+      });
+    }
     else if(msg.type === "TURN_END") {
       setGame(prev => {
         const next     = prev.activePlayer === 1 ? 2 : 1;
@@ -1473,6 +1481,12 @@ export default function App() {
     setApLog(prev => [...prev, {action:q.action, cost}]);
     setLastResult(result);
     clearQuery();
+    if(result.extractedTile && netMode !== "SOLO") {
+      const tile = result.extractedTile;
+      send({type:"SCORE_UPDATE", player:myRole.current,
+        vp: tile.isMajor ? MAJOR_VP : MINOR_VP,
+        isMajor: tile.isMajor});
+    }
   };
 
   // ── submit ──
