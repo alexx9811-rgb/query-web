@@ -1097,6 +1097,32 @@ function StatusPanel({player, opponent, activePlayer, P}) {
   );
 }
 
+// ── ACTION REFERENCE ─────────────────────────────────────────────────────────
+function ActionReference({P}) {
+  const actions = [
+    ["PROBE",     "1 AP", "Find out if any data exists in a row."],
+    ["SCHEMA",    "2 AP", "Reveal the exact shape of a table."],
+    ["HASCOLUMN", "2 AP", "Find out if a table contains a column type."],
+    ["PEEK",      "3 AP", "Reveal one value in a known column. Requires HASCOLUMN first."],
+    ["SELECT",    "2 AP", "Check a specific row, column, and value."],
+    ["EXTRACT",   "3 AP", "Score a confirmed tile. Requires successful SELECT first."],
+  ];
+  return (
+    <div>
+      {actions.map(([name, cost, desc]) => (
+        <div key={name} style={{marginBottom:10}}>
+          <div style={{color:P.fgBright,fontFamily:"monospace",fontSize:11}}>
+            {name} — {cost}
+          </div>
+          <div style={{color:P.fgDim,fontFamily:"monospace",fontSize:10}}>
+            {desc}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── LOBBY SCREEN ─────────────────────────────────────────────────────────────
 function LobbyScreen({P, onSolo, onHost, onJoin}) {
   const [joinInput, setJoinInput] = useState("");
@@ -2012,11 +2038,15 @@ export default function App() {
                     Reveal hidden structure using a strict query grammar.<br/>
                     Outquery your opponent. Extract the truth.
                   </div>
-                  <div style={{fontSize:8,color:P.fgMuted,letterSpacing:2,marginBottom:10}}>
+                  <div style={{fontSize:8,color:P.fgMuted,letterSpacing:2,marginBottom:16}}>
+                    ACTIONS
+                  </div>
+                  <ActionReference P={P} />
+                  <div style={{fontSize:8,color:P.fgMuted,letterSpacing:2,marginBottom:10,marginTop:24}}>
                     DESIGN &amp; DEVELOPMENT
                   </div>
-                  <div style={{fontSize:12,color:P.fgBright,marginBottom:4}}>Your Name Here</div>
-                  <div style={{fontSize:11,color:P.fg}}>your@email.com</div>
+                  <div style={{fontSize:12,color:P.fgBright,marginBottom:4}}>Alexander B Kern</div>
+                  <div style={{fontSize:11,color:P.fg}}>alexx9811@gmail.com</div>
                 </div>
               </div>
             )}
