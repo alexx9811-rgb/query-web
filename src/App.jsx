@@ -381,6 +381,7 @@ function initGame() {
     turn:1, phase:"SETUP", setupPlayer:1, winner:null, isDraw:false, activePlayer:1,
     players:{1:makePlayer(1,p1db,p2db), 2:makePlayer(2,p2db,p1db)},
     seeds:{1:seed1, 2:seed2},
+    gameLog:[],
   };
 }
 
@@ -530,7 +531,7 @@ function HypothesisModal({info, current, onSet, onClose}) {
 }
 
 // ── QUERY BUILDER ────────────────────────────────────────────────────────────
-function QueryBuilder({query, setQuery, oppNames, oppDb, intel, ap, P, onSubmit}) {
+function QueryBuilder({query, setQuery, oppNames, oppDb, intel, ap, P, onSubmit, isMyTurn=true}) {
   const sel = (field, val) => setQuery(q => ({...q, [field]: val}));
   const clear = () => setQuery({action:null,table:null,column:null,row:null,value:null});
 
@@ -673,13 +674,13 @@ function QueryBuilder({query, setQuery, oppNames, oppDb, intel, ap, P, onSubmit}
               cursor:"pointer",background:"transparent",color:"#6a3a3a"}}>
               CLEAR
             </button>
-            <button onClick={onSubmit} disabled={!validation.ok} style={{
+            <button onClick={onSubmit} disabled={!isMyTurn || !validation.ok} style={{
               padding:"6px 14px",fontSize:10,fontFamily:"monospace",letterSpacing:1,
               border:`1px solid ${P.border}`,borderRadius:3,
-              cursor:validation.ok?"pointer":"default",
+              cursor:(isMyTurn && validation.ok)?"pointer":"default",
               background:P.cardBg,color:P.fg,
-              opacity:validation.ok?1:0.4}}>
-              SUBMIT
+              opacity:(isMyTurn && validation.ok)?1:0.4}}>
+              {isMyTurn ? "SUBMIT" : "WAITING"}
             </button>
           </div>
         </div>
@@ -1260,6 +1261,7 @@ export default function App() {
   const [tab,        setTab]        = useState("DATABASE");
   const [query,      setQuery]      = useState({action:null,table:null,column:null,row:null,value:null});
   const [lastResult, setLastResult] = useState(null);
+  const [turnNotify, setTurnNotify] = useState(false);
   const [hypoModal,  setHypoModal]  = useState(null);
   const [apLog,      setApLog]      = useState([]);
   const [palKey,     setPalKey]     = useState("GREEN");
@@ -1293,6 +1295,7 @@ export default function App() {
       },
       seeds:{[role]:seed},
       onlineRole: role,
+      gameLog:[],
     };
   };
 
@@ -1318,12 +1321,14 @@ export default function App() {
       });
     }
     else if(msg.type === "QUERY_REQ") {
-      const {id, query: q} = msg;
+      const {id, query: q, from} = msg;
       setGame(prev => {
-        const myR   = prev.onlineRole;
-        const result = execQuery(prev.players[myR].db, q, {});
+        const myR    = prev.onlineRole;
+        const result = execQuery(prev.players[myR].db, q, msg.intel || {});
         send({type:"QUERY_RES", id, result});
-        return prev;
+        const logEntry = {player:from, action:q.action, message:result.message,
+          table:q.table, column:q.column, row:q.row, value:q.value};
+        return {...prev, gameLog:[logEntry, ...(prev.gameLog||[])]};
       });
     }
     else if(msg.type === "QUERY_RES") {
@@ -1359,6 +1364,7 @@ export default function App() {
       setApLog([]);
       setLastResult(null);
       clearQuery();
+      setTurnNotify(true);
     }
     else if(msg.type === "GAME_OVER") {
       setGame(prev => ({...prev, phase:"GAME_OVER", winner:msg.winner, isDraw:msg.isDraw}));
@@ -1473,10 +1479,12 @@ export default function App() {
       }
       p.history = [{action:q.action, message:result.message, table:q.table,
         column:q.column, row:q.row, value:q.value}, ...p.history];
+      const logEntry = {player: netMode === "SOLO" ? prev.activePlayer : myRole.current, action:q.action, message:result.message,
+        table:q.table, column:q.column, row:q.row, value:q.value};
       const nextPlayers = {...prev.players, [prev.activePlayer]: p};
       let phase=prev.phase, winner=prev.winner, isDraw=prev.isDraw;
       if(p.majors+p.minors >= 10) { phase="GAME_OVER"; winner=prev.activePlayer; }
-      return {...prev, players:nextPlayers, phase, winner, isDraw};
+      return {...prev, players:nextPlayers, phase, winner, isDraw, gameLog:[logEntry, ...(prev.gameLog||[])]};
     });
     setApLog(prev => [...prev, {action:q.action, cost}]);
     setLastResult(result);
@@ -1491,6 +1499,8 @@ export default function App() {
 
   // ── submit ──
   const submitQuery = () => {
+    const isMyTurn = netMode === "SOLO" || myRole.current === game.activePlayer;
+    if(!isMyTurn) return;
     if(!validation.ok) return;
     const frozenQuery = {...query};
     const cost        = validation.cost;
@@ -1503,7 +1513,7 @@ export default function App() {
       const id = Math.random().toString(36).slice(2);
       new Promise(resolve => { pendingQueries.current[id] = resolve; })
         .then(result => applyQueryResult(result, frozenQuery, cost, oppDb));
-      send({type:"QUERY_REQ", id, from:myRole.current, query:frozenQuery});
+      send({type:"QUERY_REQ", id, from:myRole.current, query:frozenQuery, intel:game.players[myRole.current].intel});
     }
   };
 
@@ -2003,37 +2013,6 @@ export default function App() {
                     ))}
                   </div>
 
-                  {/* Full history log — still accessible here */}
-                  <div style={{width:"100%"}}>
-                    <div style={{color:P.fgMuted,fontSize:8,letterSpacing:2,
-                      fontFamily:"monospace",marginBottom:8}}>FULL LOG</div>
-                    {player.history.length===0 && (
-                      <div style={{color:P.fgMuted,fontSize:9,fontFamily:"monospace"}}>
-                        No queries yet.
-                      </div>
-                    )}
-                    {player.history.map((e,i) => {
-                      let context = e.table || "";
-                      if(e.column) context += `:${e.column}`;
-                      if(e.row)    context += `:${e.row}`;
-                      if(e.value)  context += `:${e.value}`;
-                      const isGood = e.message.startsWith("YES")||e.message.startsWith("SUCCESS")||e.message.startsWith("DATA");
-                      const isBad  = e.message.startsWith("NO")||e.message.startsWith("FAIL")||e.message.startsWith("EMPTY");
-                      return (
-                        <div key={i} style={{display:"flex",gap:8,padding:"3px 0",
-                          borderBottom:`1px solid ${P.cardBg}`,fontFamily:"monospace"}}>
-                          <span style={{fontSize:9,color:isGood?P.engine:isBad?P.error:P.fgDim,
-                            minWidth:80}}>{e.action}</span>
-                          <span style={{fontSize:9,color:P.fgDim,minWidth:100}}>{context}</span>
-                          <span style={{fontSize:9,color:"#1a3a1a"}}>→</span>
-                          <span style={{fontSize:9,color:isGood?P.fg:isBad?P.error:P.fgDim}}>
-                            {e.message}
-                          </span>
-                        </div>
-                      );
-                    })}
-                  </div>
-
                 </div>
               </div>
             )}
@@ -2093,28 +2072,40 @@ export default function App() {
               </div>
             )}
 
-            {/* EVIDENCE LOG — operational history, always visible */}
+            {/* TURN NOTIFICATION */}
+            {turnNotify && (
+              <div onClick={() => setTurnNotify(false)}
+                style={{background:P.engine,borderRadius:4,padding:"8px 10px",
+                  fontFamily:"monospace",fontSize:10,letterSpacing:2,
+                  color:P.bg,cursor:"pointer",textAlign:"center"}}>
+                YOUR TURN — click to dismiss
+              </div>
+            )}
+
+            {/* TRANSCRIPT LOG */}
             <div style={{background:P.screenBg,border:`1px solid ${P.border}`,
               borderRadius:4,padding:8,flex:1,overflow:"hidden",
               display:"flex",flexDirection:"column",minHeight:0}}>
-              <div style={{color:P.fgMuted,fontSize:8,letterSpacing:2,
-                fontFamily:"monospace",marginBottom:6}}>EVIDENCE</div>
+              <div style={{color:P.fgMuted,fontSize:10,letterSpacing:2,
+                fontFamily:"monospace",marginBottom:6}}>LOG</div>
               <div style={{overflowY:"auto",flex:1}}>
-                {player.history.length===0 && (
-                  <div style={{color:P.fgMuted,fontSize:9,fontFamily:"monospace"}}>
+                {(game.gameLog||[]).length===0 && (
+                  <div style={{color:P.fgMuted,fontSize:11,fontFamily:"monospace"}}>
                     No queries yet.
                   </div>
                 )}
-                {player.history.map((e,i) => {
+                {(game.gameLog||[]).map((e,i) => {
+                  const myKey  = game.onlineRole ?? game.activePlayer;
                   let ctx = e.table||"";
                   if(e.column) ctx += `:${e.column}`;
                   if(e.row)    ctx += `:${e.row}`;
                   if(e.value)  ctx += `:${e.value}`;
                   const isGood = e.message.startsWith("YES")||e.message.startsWith("SUCCESS")||e.message.startsWith("DATA");
                   const isBad  = e.message.startsWith("NO")||e.message.startsWith("FAIL")||e.message.startsWith("EMPTY");
+                  const isMe   = e.player === myKey;
 
-                  // next logical query prefill
                   const getNextQuery = () => {
+                    if(!isMe) return null;
                     if(e.action==="SCHEMA")
                       return {action:"HASCOLUMN",table:e.table,column:null,row:null,value:null};
                     if(e.action==="HASCOLUMN"&&e.message==="YES")
@@ -2131,18 +2122,21 @@ export default function App() {
 
                   return (
                     <div key={i}
-                      onClick={nextQ?()=>setQuery(nextQ):undefined}
-                      style={{padding:"3px 0",borderBottom:`1px solid ${P.cardBg}`,
+                      onClick={nextQ ? () => { setQuery(nextQ); setTurnNotify(false); } : undefined}
+                      style={{padding:"8px 0",borderBottom:`1px solid ${P.cardBg}`,
                         fontFamily:"monospace",cursor:nextQ?"pointer":"default"}}>
-                      <div style={{fontSize:8,color:isGood?P.engine:isBad?P.error:P.fgDim}}>
+                      <div style={{fontSize:12,lineHeight:"18px",color:isGood?P.engine:isBad?P.error:P.fgDim}}>
+                        <span style={{color:isMe?P.fgBright:P.fgMuted,fontWeight:"bold",
+                          fontSize:13,marginRight:6}}>P{e.player}</span>
                         {e.action} {ctx}
                       </div>
-                      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
-                        <span style={{fontSize:8,color:isGood?P.fg:isBad?P.error:P.fgDim}}>
+                      <div style={{display:"flex",justifyContent:"space-between",
+                        alignItems:"center",lineHeight:"18px"}}>
+                        <span style={{fontSize:12,color:isGood?P.fg:isBad?P.error:P.fgDim}}>
                           → {e.message}
                         </span>
                         {nextQ && (
-                          <span style={{fontSize:7,color:P.fgMuted}}>↗</span>
+                          <span style={{fontSize:9,color:P.fgMuted}}>↗</span>
                         )}
                       </div>
                     </div>
@@ -2169,6 +2163,7 @@ export default function App() {
           intel={player.intel}
           ap={player.ap}
           P={P}
+          isMyTurn={netMode === "SOLO" || myRole.current === game.activePlayer}
           onSubmit={Object.assign(submitQuery, {apLog})}
         />
 
