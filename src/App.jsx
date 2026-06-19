@@ -427,15 +427,16 @@ function DeductionCell({size=26, confirmed, hypothesis, hasData, isEmpty, engine
       ×
     </div>
   );
-  // CONFIRMED — colored tile, value known from SELECT
+  // CONFIRMED — colored tile, value known from SELECT; click fills QB
   if(confirmed) {
     const c = COL_COLORS[confirmed.colType]||"#888";
     return (
-      <div style={{width:size,height:size,background:c,
+      <div onClick={onClick} style={{width:size,height:size,background:c,
         border:`2px solid ${c}`,
         borderRadius:confirmed.isMajor?2:"50%",
         display:"flex",alignItems:"center",justifyContent:"center",
-        fontSize:8,fontWeight:"bold",color:"#000",fontFamily:"monospace"}}>
+        fontSize:8,fontWeight:"bold",color:"#000",fontFamily:"monospace",
+        cursor:"pointer"}}>
         {confirmed.value.slice(0,2)}
       </div>
     );
@@ -597,10 +598,10 @@ function QueryBuilder({query, setQuery, oppNames, oppDb, intel, ap, P, onSubmit,
             ))}
           </div>
 
-          {/* Fixed form */}
+          {/* Fixed form — params only */}
           <div style={{background:P.cardBg,border:`1px solid ${P.borderDim}`,
-            borderRadius:4,padding:"10px 12px",display:"flex",
-            alignItems:"center",gap:8,flexWrap:"wrap",minHeight:52}}>
+            borderRadius:4,padding:"8px 12px",display:"flex",
+            alignItems:"flex-end",gap:8,flexWrap:"wrap",minHeight:52}}>
 
             {!query.action && (
               <span style={{color:P.borderDim,fontSize:10,fontFamily:"monospace"}}>
@@ -614,39 +615,89 @@ function QueryBuilder({query, setQuery, oppNames, oppDb, intel, ap, P, onSubmit,
                 {dd("table", oppNames, "TABLE...")}
               </div>
 
-              <span style={{color:P.borderDim,fontSize:12,alignSelf:"flex-end",paddingBottom:4}}>→</span>
+              <span style={{color:P.borderDim,fontSize:12,paddingBottom:4}}>→</span>
 
               <span style={{color:"#c04040",fontSize:11,fontFamily:"monospace",
-                alignSelf:"flex-end",paddingBottom:6,whiteSpace:"nowrap"}}>
+                paddingBottom:6,whiteSpace:"nowrap"}}>
                 {query.action}
               </span>
 
               {params.column && <>
-                <span style={{color:P.borderDim,fontSize:12,alignSelf:"flex-end",paddingBottom:4}}>→</span>
+                <span style={{color:P.borderDim,fontSize:12,paddingBottom:4}}>→</span>
                 <div style={{display:"flex",flexDirection:"column",gap:3}}>
                   <span style={{color:P.fgMuted,fontSize:7,letterSpacing:1,fontFamily:"monospace"}}>COLUMN</span>
-                  {dd("column", COLUMN_TYPES, "COLUMN...")}
+                  {query.action === "HASCOLUMN" ? (
+                    <div style={{display:"flex",gap:3}}>
+                      {COLUMN_TYPES.map(ct => (
+                        <div key={ct}
+                          onClick={() => sel("column", query.column === ct ? null : ct)}
+                          style={{
+                            padding:"3px 6px",borderRadius:2,fontSize:9,
+                            cursor:"pointer",fontFamily:"monospace",userSelect:"none",
+                            background: query.column===ct ? COL_COLORS[ct]+"33" : P.screenBg,
+                            border:`1px solid ${query.column===ct ? COL_COLORS[ct] : COL_COLORS[ct]+"44"}`,
+                            color: COL_COLORS[ct],
+                          }}>
+                          {ct.slice(0,3)}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    dd("column", COLUMN_TYPES, "COLUMN...")
+                  )}
                 </div>
               </>}
 
               {params.row && <>
-                <span style={{color:P.borderDim,fontSize:12,alignSelf:"flex-end",paddingBottom:4}}>→</span>
+                <span style={{color:P.borderDim,fontSize:12,paddingBottom:4}}>→</span>
                 <div style={{display:"flex",flexDirection:"column",gap:3}}>
                   <span style={{color:P.fgMuted,fontSize:7,letterSpacing:1,fontFamily:"monospace"}}>ROW</span>
-                  {dd("row", rows, "ROW...")}
+                  <div style={{display:"flex",gap:3}}>
+                    {rows.map(r => (
+                      <div key={r}
+                        onClick={() => sel("row", query.row === r ? null : r)}
+                        style={{
+                          padding:"3px 8px",borderRadius:2,fontSize:9,
+                          cursor:"pointer",fontFamily:"monospace",userSelect:"none",
+                          background: query.row===r ? "#3a3a0a" : P.screenBg,
+                          border:`1px solid ${query.row===r ? "#c0c030" : "#606020"}`,
+                          color: query.row===r ? "#e0e060" : "#909040",
+                        }}>
+                        {r}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </>}
 
               {params.value && <>
-                <span style={{color:P.borderDim,fontSize:12,alignSelf:"flex-end",paddingBottom:4}}>→</span>
+                <span style={{color:P.borderDim,fontSize:12,paddingBottom:4}}>→</span>
                 <div style={{display:"flex",flexDirection:"column",gap:3}}>
                   <span style={{color:P.fgMuted,fontSize:7,letterSpacing:1,fontFamily:"monospace"}}>VALUE</span>
-                  {dd("value", values, "VALUE...")}
+                  {query.column ? (
+                    <div style={{display:"flex",gap:3,flexWrap:"wrap",maxWidth:220}}>
+                      {(VALUE_POOLS[query.column]||[]).map(v => (
+                        <div key={v}
+                          onClick={() => sel("value", query.value === v ? null : v)}
+                          style={{
+                            padding:"3px 6px",borderRadius:2,fontSize:9,
+                            cursor:"pointer",fontFamily:"monospace",userSelect:"none",
+                            background: query.value===v ? COL_COLORS[query.column]+"33" : P.screenBg,
+                            border:`1px solid ${query.value===v ? COL_COLORS[query.column] : COL_COLORS[query.column]+"44"}`,
+                            color: COL_COLORS[query.column],
+                          }}>
+                          {v}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    dd("value", values, "VALUE...")
+                  )}
                 </div>
               </>}
 
               <span style={{color:P.fgMuted,fontSize:9,fontFamily:"monospace",
-                alignSelf:"flex-end",paddingBottom:6,marginLeft:"auto"}}>
+                paddingBottom:6,marginLeft:"auto"}}>
                 {cost} AP
               </span>
             </>}
@@ -663,6 +714,7 @@ function QueryBuilder({query, setQuery, oppNames, oppDb, intel, ap, P, onSubmit,
             </div>
           )}
 
+          {/* Submit row — always visible */}
           <div style={{display:"flex",alignItems:"center",gap:6}}>
             <div style={{flex:1,fontSize:9,fontFamily:"monospace",
               color:validation.ok?P.fg:P.error}}>
@@ -1837,17 +1889,22 @@ export default function App() {
                           {schema ? `${schema.cols}×${schema.rows}` : "?×?"}
                         </div>
                         {schema && (
-                          <div style={{width: schema.cols*cell+(schema.cols-1)*gap}}>
+                          <div style={{paddingLeft:18}}>
                           <div style={{display:"grid",
                             gridTemplateColumns:`repeat(${schema.cols},${cell}px)`,gap,marginBottom:4}}>
                             {Array.from({length:schema.cols}, (_,ci) => {
                               const col = ci < knownCols.length ? knownCols[ci] : null;
                               return col ? (
-                                <div key={ci} title={col} style={{fontSize:9,fontWeight:"bold",
+                                <div key={ci} title={col}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setQuery(q => ({...q, table:name, column:col}));
+                                  }}
+                                  style={{fontSize:9,fontWeight:"bold",
                                   color:COL_COLORS[col]||"#888",fontFamily:"monospace",
                                   background:P.screenBg,padding:"2px 0",borderRadius:2,
                                   border:`1px solid ${COL_COLORS[col]||"#888"}44`,
-                                  textAlign:"center"}}>
+                                  textAlign:"center",cursor:"pointer"}}>
                                   {col.slice(0,3)}
                                 </div>
                               ) : (
@@ -1864,60 +1921,86 @@ export default function App() {
                           </div>
                         )}
                         {schema ? (
-                          <div style={{width: schema.cols*cell+(schema.cols-1)*gap}}>
-                          <div style={{display:"grid",
-                            gridTemplateColumns:`repeat(${schema.cols},${cell}px)`,gap}}>
-                            {Array.from({length:schema.rows}, (_,ri) =>
-                              Array.from({length:schema.cols}, (_,ci) => {
-                                const row        = ri+1;
-                                const hypoKey    = `${name}:${row}:${ci}`;
-                                const hypothesis = player.hypotheses[hypoKey];
-                                const hasData    = player.intel.probes[`${name}:${row}`]===true;
-                                const isEmpty    = player.intel.probes[`${name}:${row}`]===false;
-                                const colType    = knownCols[ci];
+                          <div style={{display:"flex",flexDirection:"column",gap}}>
+                            {Array.from({length:schema.rows}, (_,ri) => {
+                              const row = ri+1;
+                              const hasData = player.intel.probes[`${name}:${row}`]===true;
+                              const isEmpty = player.intel.probes[`${name}:${row}`]===false;
+                              return (
+                                <div key={ri} style={{display:"flex",alignItems:"center",gap:4}}>
+                                  {/* Row label — outside the cell grid */}
+                                  <div
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setQuery(q => ({...q, table:name, row:String(row)}));
+                                    }}
+                                    style={{
+                                      width:14, flexShrink:0,
+                                      fontSize:8, fontFamily:"monospace",
+                                      color: hasData ? "#4a9a4a" : isEmpty ? "#3a6a3a" : P.fgMuted,
+                                      textAlign:"right", cursor:"pointer",
+                                      userSelect:"none",
+                                    }}>
+                                    {row}
+                                  </div>
+                                  {/* Cell row */}
+                                  <div style={{display:"grid",
+                                    gridTemplateColumns:`repeat(${schema.cols},${cell}px)`,gap}}>
+                                    {Array.from({length:schema.cols}, (_,ci) => {
+                                      const hypoKey    = `${name}:${row}:${ci}`;
+                                      const hypothesis = player.hypotheses[hypoKey];
+                                      const colType    = knownCols[ci];
 
-                                // check if confirmed via select — must match this specific column
-                                let confirmed = null;
-                                Object.entries(player.intel.selects).forEach(([k,v]) => {
-                                  const p = k.split(":");
-                                  if(p[0]===name && parseInt(p[1])===row && p[2]===colType && v.hit)
-                                    confirmed = {colType:p[2],value:p[3],isMajor:v.isMajor};
-                                });
+                                      // check if confirmed via select — must match this specific column
+                                      let confirmed = null;
+                                      Object.entries(player.intel.selects).forEach(([k,v]) => {
+                                        const p = k.split(":");
+                                        if(p[0]===name && parseInt(p[1])===row && p[2]===colType && v.hit)
+                                          confirmed = {colType:p[2],value:p[3],isMajor:v.isMajor};
+                                      });
 
-                                // check if this specific cell was extracted
-                                let extracted = false;
-                                Object.keys(player.intel.extracted).forEach(k => {
-                                  const p = k.split(":");
-                                  // key is table:row:column:value
-                                  if(p[0]===name && parseInt(p[1])===row && p[2]===colType) extracted = true;
-                                });
+                                      // check if this specific cell was extracted
+                                      let extracted = false;
+                                      Object.keys(player.intel.extracted).forEach(k => {
+                                        const p = k.split(":");
+                                        if(p[0]===name && parseInt(p[1])===row && p[2]===colType) extracted = true;
+                                      });
 
-                                const handleClick = () => {
-                                  if(confirmed || extracted || isEmpty || hypothesis === "ENGINE_EMPTY") return;
-                                  if(hypothesis === "X") {
-                                    // X → open value modal
-                                    setHypoModal({tableName:name, row, col:ci, knownCols});
-                                  } else if(hypothesis) {
-                                    // value guess → clear
-                                    setHypothesis(name, row, ci, null);
-                                  } else {
-                                    // unmarked → X
-                                    setHypothesis(name, row, ci, "X");
-                                  }
-                                };
+                                      const handleClick = (e) => {
+                                        e.stopPropagation();
+                                        if(confirmed && !extracted) {
+                                          setQuery(q => ({...q,
+                                            table: name,
+                                            column: confirmed.colType,
+                                            row: String(row),
+                                            value: confirmed.value,
+                                          }));
+                                          return;
+                                        }
+                                        if(confirmed || extracted || isEmpty || hypothesis === "ENGINE_EMPTY") return;
+                                        if(hypothesis === "X") {
+                                          setHypoModal({tableName:name, row, col:ci, knownCols});
+                                        } else if(hypothesis) {
+                                          setHypothesis(name, row, ci, null);
+                                        } else {
+                                          setHypothesis(name, row, ci, "X");
+                                        }
+                                      };
 
-                                return (
-                                  <DeductionCell key={`${ri}-${ci}`} size={cell}
-                                    confirmed={confirmed}
-                                    hypothesis={hypothesis === "ENGINE_EMPTY" ? null : hypothesis}
-                                    engineEmpty={hypothesis === "ENGINE_EMPTY"}
-                                    hasData={hasData} isEmpty={isEmpty}
-                                    extracted={extracted}
-                                    onClick={handleClick}/>
-                                );
-                              })
-                            )}
-                          </div>
+                                      return (
+                                        <DeductionCell key={ci} size={cell}
+                                          confirmed={confirmed}
+                                          hypothesis={hypothesis === "ENGINE_EMPTY" ? null : hypothesis}
+                                          engineEmpty={hypothesis === "ENGINE_EMPTY"}
+                                          hasData={hasData} isEmpty={isEmpty}
+                                          extracted={extracted}
+                                          onClick={handleClick}/>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
                         ) : (
                           <div style={{color:P.fgMuted,fontSize:9,
@@ -2176,7 +2259,7 @@ export default function App() {
 const css = {
   wrapper:     {minHeight:"100vh",display:"flex",
                 alignItems:"center",justifyContent:"center",padding:20},
-  screen:      {display:"grid",gridTemplateRows:"44px 1fr 195px",
+  screen:      {display:"grid",gridTemplateRows:"44px 1fr 210px",
                 width:1200,height:840,fontFamily:"monospace",fontSize:12,
                 borderRadius:8,overflow:"hidden",position:"relative",flexShrink:0},
   topbar:      {display:"flex",alignItems:"center",justifyContent:"space-between",
@@ -2190,5 +2273,5 @@ const css = {
   tableName:   {fontSize:10,letterSpacing:1,
                 marginBottom:2,fontFamily:"monospace"},
   tableDims:   {fontSize:9,marginBottom:4,fontFamily:"monospace"},
-  qb:          {display:"flex",flexDirection:"column",maxHeight:165,flexShrink:0},
+  qb:          {display:"flex",flexDirection:"column",maxHeight:210,flexShrink:0},
 };
